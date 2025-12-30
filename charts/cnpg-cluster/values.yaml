@@ -1,11 +1,12 @@
-# Default values for standalone cnpg-cluster.
+# Default values for cnpg-cluster.
 # This is a YAML-formatted file.
-# Declare variables to be passed into your templates.
 
-replicaCount: 1
+nameOverride: ""
+fullnameOverride: ""
+namespaceOverride: ""
 
-logLevel: info
-instances: 1
+# Cluster type: postgresql, timescaledb, postgis
+type: postgresql
 
 image:
   repository: ghcr.io/cloudnative-pg/postgresql
@@ -13,76 +14,134 @@ image:
   # Overrides the image tag whose default is the chart appVersion.
   tag: "17.0"
 
+imagePullSecrets: []
+# - name: my-registry-secret
+
+# Image Catalog configuration
+imageCatalog:
+  create: false
+  images: []
+
+instances: 1
+
+# Custom Postgres UID/GID
+postgresUID: 26
+postgresGID: 26
+
 storage:
-  storageClass:
+  storageClass: ""
   size: 1Gi
+
 walStorage:
-  storageClass:
+  enabled: true
+  storageClass: ""
   size: 1Gi
 
 postgresql:
   parameters: {}
+  pg_hba: []
+  pg_ident: []
+  shared_preload_libraries: []
+  
+# Environment variables
+env: []
+# - name: FOO
+#   value: bar
+
+envFrom: []
+# - configMapRef:
+#     name: my-config-map
+
+# Bootstrap configuration
+bootstrap:
+  # initdb:
+  #   database: app
+  #   owner: app
+  recovery: {}
+  #   source: cluster-backup
+  pg_basebackup: {}
+  #   source: cluster-primary
 
 disaster_recovery: false
 point_in_time_recovery: false
 
-bootstrap:
-  recovery: {}
-  pg_basebackup: {}
-
+# Backup configuration
 backup:
   enabled: false
-  # barmanObjectStore:
-  # The path where to store the backup (i.e. s3://bucket/path/to/folder) this path,
-  # with different destination folders, will be used for WALs and for data --
-  destinationPath: ""
-  # RetentionPolicy is the retention policy to be used for backups and WALs (i.e. '60d').
-  # The retention policy is expressed in the form of XXu where XX is a positive integer and
-  # u is in [dwm] - days, weeks, months.
   retentionPolicy: 30d
-  # (string) Endpoint to be used to upload data to the cloud, overriding the automatic endpoint discovery. Required in case of Minio.
-  endpointURL:
-  # (object) The credentials to use to upload data to Google Cloud Storage
-  # See: https://cloudnative-pg.io/documentation/1.17/api_reference/#GoogleCredentials
-  googleCredentials:
-    #gkeEnvironment:
-    #applicationCredentials:
-  # (object) The credentials to use to upload data to S3
-  # See: https://cloudnative-pg.io/documentation/1.17/api_reference/#S3Credentials
-  s3Credentials:
-    # accessKeyId:
-    # secretAccessKey:
-    # region:
-    # sessionToken:
-    # inheritFromIAMRole:
-  # (object) The credentials to use to upload data to Azure Blob Storage
-  # See: https://cloudnative-pg.io/documentation/1.17/api_reference/#AzureCredentials
-  azureCredentials:
-    # connectionString:
-    # storageAccount:
-    # storageKey:
-    # storageSasToken:
-    # inheritFromAzureAD:
-scheduledBackups: {}
+  destinationPath: ""
+  barmanObjectStore:
+    endpointURL: ""
+    serverName: ""
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      jobs: 2
+      immediateCheckpoint: true
+  s3Credentials: {}
+  azureCredentials: {}
+  googleCredentials: {}
 
+scheduledBackups:
+  suspend: false
+  immediate: false
+  schedule: "0 0 0 * * *" # Daily at midnight
+
+# External Clusters (for recovery)
+externalClusters: []
+# - name: source-cluster
+#   barmanObjectStore: ...
+
+# Replication
 replica:
-  # Enable cluster replication
   enabled: false
+  source: ""
 
-resources:
-  {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
+# Databases to create (managed via bootstrap or post-init)
+databases: []
+# - name: app
+#   owner: app
+#   ensure: present
 
-pooler: {}
+# Poolers list
+poolers: []
+# - name: rw
+#   type: rw
+#   instances: 2
+#   pgbouncer:
+#     poolMode: session
+#     parameters:
+#       max_client_conn: "1000"
+#       default_pool_size: "10"
+#   monitoring:
+#     enabled: true
+#     podMonitor:
+#       enabled: true
 
+# Monitoring
 monitoring:
-  enablePodMonitor: false
+  enabled: false
+  podMonitor:
+    enabled: false
+  customQueries: []
+
+# Resources
+resources: {}
+#   limits:
+#     cpu: 100m
+#     memory: 128Mi
+#   requests:
+#     cpu: 100m
+#     memory: 128Mi
+
+# Scheduling and affinity
+nodeSelector: {}
+affinity: {}
+tolerations: []
+topologySpreadConstraints: []
+priorityClassName: ""
+
+serviceAccount:
+  create: true
+  name: ""
