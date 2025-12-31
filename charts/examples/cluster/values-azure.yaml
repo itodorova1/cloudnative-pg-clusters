@@ -1,0 +1,30 @@
+# Azure Example for CNPG Cluster
+
+nameOverride: "azure-cluster"
+
+instances: 3
+
+# Azure Backup Configuration
+backup:
+  enabled: true
+  retentionPolicy: "30d"
+  # Format: https://<account_name>.blob.core.windows.net/<container_name>
+  destinationPath: "https://myaccount.blob.core.windows.net/my-container"
+  barmanObjectStore:
+    serverName: "azure-cluster-01"
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      jobs: 2
+  
+  # Azure Credentials
+  azureCredentials:
+    connectionString:
+      name: azure-creds
+      key: AZURE_STORAGE_CONNECTION_STRING
+
+monitoring:
+  enabled: true
+  podMonitor:
+    enabled: true

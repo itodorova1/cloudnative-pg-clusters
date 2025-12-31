@@ -1,0 +1,31 @@
+# Azure Example for Live Replica
+
+nameOverride: "azure-replica-cluster"
+
+replica:
+  enabled: true
+  source: "azure-source-cluster"
+
+externalClusters:
+  - name: "azure-source-cluster"
+    connectionParameters:
+      host: "azure-primary-rw.default.svc"
+      user: "streaming_replica"
+      dbname: "postgres"
+      sslmode: "require"
+    sslKey:
+      name: "replication-tls"
+      key: "tls.key"
+    sslCert:
+      name: "replication-tls"
+      key: "tls.crt"
+    sslRootCert:
+      name: "replication-ca"
+      key: "ca.crt"
+    barmanObjectStore:
+      destinationPath: "https://myaccount.blob.core.windows.net/source-backups"
+      serverName: "azure-source"
+      azureCredentials:
+        connectionString:
+          name: azure-creds
+          key: AZURE_STORAGE_CONNECTION_STRING

@@ -1,0 +1,31 @@
+# AWS Example for PITR (Point-In-Time Recovery)
+# This configuration bootstraps a new cluster by recovering from an S3 backup.
+
+nameOverride: "aws-pitr-cluster"
+
+instances: 3
+
+# Bootstrap via Recovery
+bootstrap:
+  recovery:
+    source: "aws-cluster-01" # matches serverName in backup
+    recoveryTarget:
+      targetTime: "2023-10-27 10:00:00.0000+00" # ISO 8601 format
+
+# External Cluster definition (Source of backup)
+externalClusters:
+  - name: "aws-cluster-01"
+    barmanObjectStore:
+      destinationPath: "s3://my-cluster-backups/"
+      endpointURL: "https://s3.us-east-1.amazonaws.com"
+      serverName: "aws-cluster-01"
+      s3Credentials:
+        accessKeyId:
+          name: aws-creds
+          key: ACCESS_KEY_ID
+        secretAccessKey:
+          name: aws-creds
+          key: SECRET_ACCESS_KEY
+        region: us-east-1
+      wal:
+        maxParallel: 8

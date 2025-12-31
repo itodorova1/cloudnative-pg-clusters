@@ -1,0 +1,18 @@
+# Azure Example for Scheduled Backups
+
+nameOverride: "azure-backup-cluster"
+
+backup:
+  enabled: true
+  destinationPath: "https://myaccount.blob.core.windows.net/backups"
+  barmanObjectStore:
+    serverName: "azure-backup-01"
+    azureCredentials:
+      connectionString:
+        name: azure-creds
+        key: AZURE_STORAGE_CONNECTION_STRING
+
+scheduledBackups:
+  suspend: false
+  immediate: false
+  schedule: "0 0 2 * * *" # Daily at 2 AM

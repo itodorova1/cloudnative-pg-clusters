@@ -1,0 +1,16 @@
+# Google Cloud Example for Scheduled Backups
+
+nameOverride: "google-backup-cluster"
+
+backup:
+  enabled: true
+  destinationPath: "gs://my-bucket/scheduled-backups/"
+  barmanObjectStore:
+    serverName: "google-backup-01"
+    googleCredentials:
+      gkeEnvironment: true # Example using GKE Workload Identity
+
+scheduledBackups:
+  suspend: false
+  immediate: true
+  schedule: "0 0 5 * * *" # Daily at 5 AM

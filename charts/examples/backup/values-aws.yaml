@@ -1,0 +1,25 @@
+# AWS Example for Scheduled Backups
+# Focuses on backup policy and schedule.
+
+nameOverride: "aws-backup-cluster"
+
+backup:
+  enabled: true
+  retentionPolicy: "30d"
+  destinationPath: "s3://my-scheduled-backups/"
+  barmanObjectStore:
+    endpointURL: "https://s3.eu-central-1.amazonaws.com"
+    serverName: "aws-backup-01"
+    s3Credentials:
+      accessKeyId:
+        name: aws-creds
+        key: ID
+      secretAccessKey:
+        name: aws-creds
+        key: KEY
+      region: eu-central-1
+
+scheduledBackups:
+  suspend: false
+  immediate: true
+  schedule: "0 0 4 * * *" # Daily at 4 AM

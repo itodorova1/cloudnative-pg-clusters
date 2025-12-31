@@ -1,0 +1,30 @@
+# Google Cloud Example for CNPG Cluster
+
+nameOverride: "google-cluster"
+
+instances: 3
+
+# Google Cloud Backup Configuration
+backup:
+  enabled: true
+  retentionPolicy: "30d"
+  destinationPath: "gs://my-bucket/backups/"
+  barmanObjectStore:
+    serverName: "google-cluster-01"
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      jobs: 2
+  
+  # Google Cloud Credentials
+  googleCredentials:
+    gkeEnvironment: false # Set to true if running on GKE with Workload Identity
+    applicationCredentials:
+      name: google-creds
+      key: key.json
+
+monitoring:
+  enabled: true
+  podMonitor:
+    enabled: true

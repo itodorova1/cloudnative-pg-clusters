@@ -1,0 +1,28 @@
+# Google Cloud Example for Live Replica
+
+nameOverride: "google-replica-cluster"
+
+replica:
+  enabled: true
+  source: "google-source-cluster"
+
+externalClusters:
+  - name: "google-source-cluster"
+    connectionParameters:
+      host: "google-primary-rw.default.svc"
+      user: "streaming_replica"
+      dbname: "postgres"
+    sslKey:
+      name: "replication-tls"
+      key: "tls.key"
+    sslCert:
+      name: "replication-tls"
+      key: "tls.crt"
+    sslRootCert:
+      name: "replication-ca"
+      key: "ca.crt"
+    barmanObjectStore:
+      destinationPath: "gs://source-bucket/backups/"
+      serverName: "google-source"
+      googleCredentials:
+        gkeEnvironment: true

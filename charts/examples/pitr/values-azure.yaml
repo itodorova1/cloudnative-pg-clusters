@@ -1,0 +1,23 @@
+# Azure Example for PITR
+
+nameOverride: "azure-pitr-cluster"
+
+instances: 3
+
+bootstrap:
+  recovery:
+    source: "azure-cluster-01"
+    recoveryTarget:
+      targetTime: "2023-11-15 12:00:00.0000+00"
+
+externalClusters:
+  - name: "azure-cluster-01"
+    barmanObjectStore:
+      destinationPath: "https://myaccount.blob.core.windows.net/my-container"
+      serverName: "azure-cluster-01"
+      azureCredentials:
+        connectionString:
+          name: azure-creds
+          key: AZURE_STORAGE_CONNECTION_STRING
+      wal:
+        maxParallel: 8
