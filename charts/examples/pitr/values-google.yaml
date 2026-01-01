@@ -1,0 +1,24 @@
+# Google Cloud Example for PITR
+
+nameOverride: "google-pitr-cluster"
+
+instances: 3
+
+bootstrap:
+  recovery:
+    source: "google-cluster-01"
+    recoveryTarget:
+      targetTime: "2023-11-01 08:00:00.0000+00"
+
+externalClusters:
+  - name: "google-cluster-01"
+    barmanObjectStore:
+      destinationPath: "gs://my-bucket/backups/"
+      serverName: "google-cluster-01"
+      googleCredentials:
+        gkeEnvironment: false
+        applicationCredentials:
+          name: google-creds
+          key: key.json
+      wal:
+        maxParallel: 8

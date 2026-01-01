@@ -1,0 +1,51 @@
+# AWS Example for CNPG Cluster
+# This configuration sets up a basic cluster with AWS S3 backup storage defined.
+
+nameOverride: "aws-cluster"
+
+instances: 3
+
+image:
+  tag: "17.0"
+
+storage:
+  size: 10Gi
+
+walStorage:
+  enabled: true
+  size: 10Gi
+
+# Backup configuration for AWS S3
+backup:
+  enabled: true
+  retentionPolicy: "30d"
+  destinationPath: "s3://my-cluster-backups/"
+  barmanObjectStore:
+    endpointURL: "https://s3.us-east-1.amazonaws.com"
+    serverName: "aws-cluster-01"
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      jobs: 2
+  
+  # AWS Credentials
+  s3Credentials:
+    accessKeyId:
+      name: aws-creds
+      key: ACCESS_KEY_ID
+    secretAccessKey:
+      name: aws-creds
+      key: SECRET_ACCESS_KEY
+    region: us-east-1
+
+# Postgres Configuration
+postgresql:
+  parameters:
+    max_connections: "100"
+    shared_buffers: "256MB"
+
+monitoring:
+  enabled: true
+  podMonitor:
+    enabled: true

@@ -1,7 +1,5 @@
 cnpg-cluster:
   # Default values for cnpg-cluster-replica.
-  # This is a YAML-formatted file.
-  # Declare variables to be passed into your templates.
 
   logLevel: info
   instances: 1
@@ -9,19 +7,17 @@ cnpg-cluster:
   image:
     repository: ghcr.io/cloudnative-pg/postgresql
     pullPolicy: IfNotPresent
-    # Overrides the image tag whose default is the chart appVersion.
     tag: "17.0"
 
   storage:
-    storageClass: 
+    storageClass: ""
     size: 2Gi
   walStorage:
-    storageClass: 
+    storageClass: ""
     size: 2Gi
 
   postgresql:
     parameters:
-      # Parameter max_wal_size (default 1GB) should be smaller than WAL volume size    
       max_wal_size: "1GB" 
       max_wal_senders: "16"
       wal_keep_size: "128MB"
@@ -32,9 +28,9 @@ cnpg-cluster:
 
   disaster_recovery: true
   point_in_time_recovery: false
+  
   bootstrap:
     recovery:
-      # Recovery object store containing WAL archive and base backups
       source: example-cluster-backup
 
   replica:
@@ -42,40 +38,43 @@ cnpg-cluster:
     source: example-cluster-backup
 
   externalClusters:
-    name: example-cluster-backup
-    destinationPath: "test"
-  # googleCredentials:
-  #   gkeEnvironment:
-  #   applicationCredentials:
-  # s3Credentials:
-  #   accessKeyId:
-  #   secretAccessKey:
-  #   region:
-    azureCredentials:
-      connectionString:
-        name: azure-creds
-        key: AZURE_BLOB_STRING
-    wal:
-      maxParallel: 8
-  # note the namespace 'default' in the host name `cluster-example-rw.default.svc`
-  # remember to change accordingly with the namespace of the main cluster
-    connectionParameters:
-      host: cnpg-cluster-rw.cnpg-cluster.svc
-      user: streaming_replica
-      sslmode: verify-full
-      dbname: app
-  # NOTE: if this cluster is created in a different namespace than the main cluster
-  # remember to create the `-replication` and `-ca` secrets in the follower namespace
-  # before creating the follower cluster
-    sslKey:
-      name: cnpg-cluster-replication
-      key: tls.key
-    sslCert:
-      name: cnpg-cluster-replication
-      key: tls.crt
-    sslRootCert:
-      name: cnpg-cluster-ca
-      key: ca.crt
+    - name: example-cluster-backup
+      barmanObjectStore:
+        destinationPath: "test"
+        wal:
+          maxParallel: 8
+        azureCredentials:
+            connectionString:
+              name: azure-creds
+              key: AZURE_BLOB_STRING
+        # s3Credentials:
+        #   accessKeyId:
+        #     name: aws-creds
+        #     key: ACCESS_KEY_ID
+        #   secretAccessKey:
+        #     name: aws-creds
+        #     key: SECRET_ACCESS_KEY
+        #   region: us-east-1
+        # googleCredentials:
+        #   gkeEnvironment: false
+        #   applicationCredentials:
+        #     name: google-creds
+        #     key: key.json
+      # note the namespace 'default' in the host name `cluster-example-rw.default.svc`
+      connectionParameters:
+        host: cnpg-cluster-rw.cnpg-cluster.svc
+        user: streaming_replica
+        sslmode: verify-full
+        dbname: app
+      sslKey:
+        name: cnpg-cluster-replication
+        key: tls.key
+      sslCert:
+        name: cnpg-cluster-replication
+        key: tls.crt
+      sslRootCert:
+        name: cnpg-cluster-ca
+        key: ca.crt
 
   backup:
     enabled: false
@@ -88,24 +87,31 @@ cnpg-cluster:
       memory: "1Gi"
       cpu: "2"
 
-  pooler:
-    instances: 1
-    type: rw
-    resources:
-      requests:
-        cpu: "0.2"
-        memory: 200Mi
-      limits:
-        cpu: "0.5"
-        memory: 500Mi
-
-    pgbouncer:
-      poolMode: session
-      parameters:
-        max_client_conn: "1000"
-        default_pool_size: "10"
+  poolers:
+    - name: rw
+      type: rw
+      instances: 1
+      resources:
+        requests:
+          cpu: "0.2"
+          memory: 200Mi
+        limits:
+          cpu: "0.5"
+          memory: 500Mi
+      pgbouncer:
+        poolMode: session
+        parameters:
+          max_client_conn: "1000"
+          default_pool_size: "10"
+      monitoring:
+        podMonitor:
+          enabled: true
 
   monitoring:
-    enablePodMonitor: true
-  podAnnotations: {}
+    enabled: true
+    podMonitor:
+      enabled: true
+  
+  # New features supported
   nodeSelector: {}
+  affinity: {}

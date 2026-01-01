@@ -1,0 +1,37 @@
+# AWS Example for Live Replica
+# Replicates from an external source cluster configuration.
+
+nameOverride: "aws-replica-cluster"
+
+replica:
+  enabled: true
+  source: "primary-source-cluster"
+
+externalClusters:
+  - name: "primary-source-cluster"
+    connectionParameters:
+      host: "primary-cluster-rw.default.svc"
+      user: "streaming_replica"
+      dbname: "postgres"
+      sslmode: "verify-full"
+    sslKey:
+      name: "replication-tls"
+      key: "tls.key"
+    sslCert:
+      name: "replication-tls"
+      key: "tls.crt"
+    sslRootCert:
+      name: "replication-ca"
+      key: "ca.crt"
+    barmanObjectStore:
+      destinationPath: "s3://primary-backups/"
+      endpointURL: "https://s3.us-west-2.amazonaws.com"
+      serverName: "primary-source"
+      s3Credentials:
+        accessKeyId:
+            name: aws-creds
+            key: ID
+        secretAccessKey:
+            name: aws-creds
+            key: KEY
+        region: us-west-2

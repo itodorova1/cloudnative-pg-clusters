@@ -2,136 +2,165 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: {{ include "cnpg-cluster.fullname" . }}
-  namespace: {{ .Release.Namespace }} 
+  namespace: {{ include "cnpg-cluster.namespace" . }}
   labels:
     {{- include "cnpg-cluster.labels" . | nindent 4 }}
 spec:
-  logLevel: {{ .Values.logLevel }}
-  instances: {{ .Values.instances }} 
-  {{- if .Values.image.repository }}
-  imageName: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+  instances: {{ .Values.instances }}
+  
+  {{- include "cnpg-cluster.image" . | nindent 2 }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
   {{- end }}
-  imagePullPolicy: {{ .Values.image.pullPolicy }}  
+
+  postgresUID: {{ include "cnpg-cluster.postgresUID" . }}
+  postgresGID: {{ include "cnpg-cluster.postgresGID" . }}
 
   storage:
-    storageClass: {{ .Values.storage.storageClass }}  
-    size: {{ .Values.storage.size }}  
+    storageClass: {{ .Values.storage.storageClass }}
+    size: {{ .Values.storage.size }}
+  
+  {{- if .Values.walStorage.enabled }}
   walStorage:
-    storageClass: {{ .Values.walStorage.storageClass }}   
-    size: {{ .Values.walStorage.size }}  
+    storageClass: {{ .Values.walStorage.storageClass }}
+    size: {{ .Values.walStorage.size }}
+  {{- end }}
 
   postgresql:
     parameters: 
-      {{.Values.postgresql.parameters | toYaml | nindent 6 }}
-   
+      {{- toYaml .Values.postgresql.parameters | nindent 6 }}
+    {{- with .Values.postgresql.pg_hba }}
+    pg_hba:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.postgresql.pg_ident }}
+    pg_ident:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.postgresql.shared_preload_libraries }}
+    shared_preload_libraries:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+
   bootstrap:
     {{- if .Values.bootstrap.initdb }}
     initdb:
-      {{.Values.bootstrap.initdb | toYaml | nindent 6 }}
+      {{- toYaml .Values.bootstrap.initdb | nindent 6 }}
     {{- else if .Values.bootstrap.recovery }}
     recovery:
-      # Recovery object store containing WAL archive and base backups
       source: {{ .Values.bootstrap.recovery.source }}
       {{- if .Values.point_in_time_recovery }}
       recoveryTarget:
-        # Time base target for the recovery
-        targetTime:  {{ .Values.bootstrap.recovery.recoveryTarget.targetTime }}
-        {{- end }}
-    {{- else if .Values.bootstrap.pg_basebackup }} 
+        targetTime: {{ .Values.bootstrap.recovery.recoveryTarget.targetTime }}
+      {{- end }}
+    {{- else if .Values.bootstrap.pg_basebackup }}
     pg_basebackup:
       source: {{ .Values.bootstrap.pg_basebackup.source }}
-    {{- else }}
     {{- end }}
+
+  {{- if .Values.replica.enabled }}
+  replica:
+    enabled: {{ .Values.replica.enabled }}
+    source: {{ .Values.replica.source }}
+  {{- end }}
+
+  {{- if .Values.backup.enabled }}
+  backup:
+    retentionPolicy: {{ .Values.backup.retentionPolicy }}
+    barmanObjectStore:
+      destinationPath: {{ .Values.backup.destinationPath }}
+      endpointURL: {{ .Values.backup.barmanObjectStore.endpointURL }}
+      serverName: {{ .Values.backup.barmanObjectStore.serverName }}
+      wal:
+        compression: {{ .Values.backup.barmanObjectStore.wal.compression }}
+      data:
+        compression: {{ .Values.backup.barmanObjectStore.data.compression }}
+        immediateCheckpoint: {{ .Values.backup.barmanObjectStore.data.immediateCheckpoint }}
+        jobs: {{ .Values.backup.barmanObjectStore.data.jobs }}
+      
+      {{- include "cnpg-cluster.s3Credentials" .Values.backup | nindent 6 }}
+      {{- include "cnpg-cluster.azureCredentials" .Values.backup | nindent 6 }}
+      {{- include "cnpg-cluster.googleCredentials" .Values.backup | nindent 6 }}
+  {{- end }}
 
   {{- with .Values.externalClusters }}
   externalClusters:
-  - name: {{ .name }} 
-    {{- if $.Values.bootstrap.recovery }}
-    barmanObjectStore:
-      endpointURL: {{ .endpointURL }}
-      endpointCA: {{ .endpointCA }}
-      destinationPath: {{ .destinationPath }}
-      serverName: {{ .serverName }}
-      wal:
-        maxParallel: {{ .wal.maxParallel }}
-
-      {{- if .s3Credentials }}    
-      {{- with .s3Credentials }}
-      s3Credentials:
-        accessKeyId:
-          name: {{ .accessKeyId.name }}
-          key: {{ .accessKeyId.key }}
-        secretAccessKey:
-          name: {{ .secretAccessKey.name }}
-          key: {{ .secretAccessKey.key }}
+  {{- range . }}
+    - name: {{ .name }}
+      {{- if .barmanObjectStore }}
+      barmanObjectStore:
+        endpointURL: {{ .barmanObjectStore.endpointURL }}
+        destinationPath: {{ .barmanObjectStore.destinationPath }}
+        serverName: {{ .barmanObjectStore.serverName }}
+        {{- if .barmanObjectStore.wal }}
+        wal:
+          maxParallel: {{ .barmanObjectStore.wal.maxParallel }}
+        {{- end }}
+        {{- include "cnpg-cluster.s3Credentials" . | nindent 8 }}
+        {{- include "cnpg-cluster.azureCredentials" . | nindent 8 }}
+        {{- include "cnpg-cluster.googleCredentials" . | nindent 8 }}
       {{- end }}
-      {{- else if .azureCredentials }}
-      azureCredentials:
-        connectionString:
-          name: {{ .azureCredentials.connectionString.name }}   
-          key: {{ .azureCredentials.connectionString.key }}   
-      {{- else }}
+      {{- if .connectionParameters }}
+      connectionParameters:
+        {{- toYaml .connectionParameters | nindent 8 }}
       {{- end }}
-    {{- end }}
-
-    {{- if $.Values.bootstrap.pg_basebackup }} 
-    connectionParameters:
-      {{.connectionParameters | toYaml | nindent 6 }}
-    sslKey:
-      name: {{ .sslKey.name }}
-      key: {{ .sslKey.key }}
-    sslCert:
-      name: {{ .sslCert.name }} 
-      key:  {{ .sslCert.key }}
-    sslRootCert:
-      name: {{ .sslRootCert.name }}
-      key: {{ .sslRootCert.key }}
-    {{- end }}
-  {{- end }}
-  
-  {{- if .Values.replica.enabled }}
-  replica:
-    enabled: {{ .Values.replica.enabled}}
-    source:   {{ .Values.replica.source }}
-  {{- end }} 
-    
-  {{- if .Values.backup.enabled }}
-  {{- with .Values.backup }}
-  backup:
-    retentionPolicy: {{ .retentionPolicy }}
-    barmanObjectStore:
-      endpointURL: {{ .endpointURL }}
-      endpointCA: {{ .endpointCA }}
-      destinationPath: {{ .destinationPath }}
-      serverName: {{ .serverName }}
-      wal:
-        compression: {{ .wal.compression }}
-      data:
-        compression:  {{ .data.compression }}
-        immediateCheckpoint: true
-        jobs: {{ .data.jobs }}
-      {{- if .s3Credentials }}
-      s3Credentials:    
-        accessKeyId:
-          name: {{ .accessKeyId.name }}
-          key: {{ .accessKeyId.key }}
-        secretAccessKey:
-          name:  {{ .secretAccessKey.name }}
-          key:  {{ .secretAccessKey.key }}
-      {{- else if .azureCredentials }}
-      {{- with .azureCredentials }}
-      azureCredentials:
-        connectionString:
-          name: {{ .connectionString.name }}   
-          key: {{ .connectionString.key }}    
-      {{- end }}          
-      {{- else }}
+      {{- if .sslKey }}
+      sslKey:
+        {{- toYaml .sslKey | nindent 8 }}
+      {{- end }}
+      {{- if .sslCert }}
+      sslCert:
+        {{- toYaml .sslCert | nindent 8 }}
+      {{- end }}
+      {{- if .sslRootCert }}
+      sslRootCert:
+        {{- toYaml .sslRootCert | nindent 8 }}
       {{- end }}
   {{- end }}
+  {{- end }}
+
+  {{- with .Values.env }}
+  env:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.envFrom }}
+  envFrom:
+    {{- toYaml . | nindent 4 }}
   {{- end }}
 
   resources:
     {{- toYaml .Values.resources | nindent 4 }}
 
+  {{- with .Values.nodeSelector }}
+  nodeSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.affinity }}
+  affinity:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.topologySpreadConstraints }}
+  topologySpreadConstraints:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if .Values.priorityClassName }}
+  priorityClassName: {{ .Values.priorityClassName }}
+  {{- end }}
+
   monitoring:
-    enablePodMonitor: {{ .Values.monitoring.enablePodMonitor }} 
+    enablePodMonitor: {{ and .Values.monitoring.enabled .Values.monitoring.podMonitor.enabled }}
+    {{- if .Values.monitoring.customQueries }}
+    customQueriesConfigMap:
+      - name: {{ include "cnpg-cluster.fullname" . }}-monitoring
+        key: custom-queries
+    {{- end }}
+
+  serviceAccountTemplate:
+    metadata:
+      name: {{ include "cnpg-cluster.serviceAccountName" . }}
