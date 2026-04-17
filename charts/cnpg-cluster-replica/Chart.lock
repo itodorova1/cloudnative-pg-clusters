@@ -1,6 +1,0 @@
-dependencies:
-- name: cnpg-cluster
-  repository: file://../cnpg-cluster
-  version: 0.2.0
-digest: sha256:aad126242fa75f916c9c1072a8130e69756604238a634585bf4f6416e710d323
-generated: "2025-12-31T18:30:55.01002366+02:00"

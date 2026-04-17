@@ -53,7 +53,7 @@ spec:
       source: {{ .Values.bootstrap.recovery.source }}
       {{- if .Values.point_in_time_recovery }}
       recoveryTarget:
-        targetTime: {{ .Values.bootstrap.recovery.recoveryTarget.targetTime }}
+        targetTime: {{ default "" (index .Values.bootstrap.recovery.recoveryTarget "targetTime") }}
       {{- end }}
     {{- else if .Values.bootstrap.pg_basebackup }}
     pg_basebackup:

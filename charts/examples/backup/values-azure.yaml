@@ -1,4 +1,6 @@
 # Azure Example for Scheduled Backups
+# Use with: helm upgrade --install my-db charts/cnpg-cluster -f charts/examples/backup/values-azure.yaml -n my-db --create-namespace
+# Set backup.destinationPath and backup.barmanObjectStore.serverName; create Secret azure-creds with AZURE_STORAGE_CONNECTION_STRING
 
 nameOverride: "azure-backup-cluster"
 
@@ -7,10 +9,17 @@ backup:
   destinationPath: "https://myaccount.blob.core.windows.net/backups"
   barmanObjectStore:
     serverName: "azure-backup-01"
-    azureCredentials:
-      connectionString:
-        name: azure-creds
-        key: AZURE_STORAGE_CONNECTION_STRING
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      jobs: 2
+      immediateCheckpoint: true
+  retentionPolicy: "14d"
+  azureCredentials:
+    connectionString:
+      name: azure-creds
+      key: AZURE_STORAGE_CONNECTION_STRING
 
 scheduledBackups:
   suspend: false

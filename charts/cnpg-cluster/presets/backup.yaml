@@ -1,0 +1,97 @@
+# Preset: PostgreSQL cluster with scheduled backups to object storage.
+#
+# Layer this preset with a cloud-specific example from charts/examples/backup/
+# to fill in destinationPath, endpoint, and credentials:
+#
+#   helm upgrade --install <release> charts/cnpg-cluster \
+#     -f charts/cnpg-cluster/presets/backup.yaml \
+#     -f charts/examples/backup/values-aws.yaml \
+#     --namespace <ns> --create-namespace
+#
+# Before installing, create a Secret in the target namespace with the
+# credentials for your storage backend (aws-creds / azure-creds / gcs-creds).
+
+instances: 1
+
+image:
+  repository: ghcr.io/cloudnative-pg/postgresql
+  pullPolicy: IfNotPresent
+  tag: "17.0"
+
+storage:
+  storageClass: ""
+  size: 2Gi
+walStorage:
+  enabled: true
+  storageClass: ""
+  size: 2Gi
+
+postgresql:
+  parameters:
+    # max_wal_size (default 1GB) should be smaller than the WAL volume size.
+    max_wal_size: "1GB"
+    max_wal_senders: "16"
+    wal_keep_size: "128MB"
+    fsync: "on"
+    log_connections: "false"
+    log_disconnections: "false"
+    log_hostname: "false"
+    checkpoint_timeout: "5min"
+
+bootstrap:
+  initdb:
+    database: app
+    owner: app
+
+backup:
+  enabled: true
+  retentionPolicy: "14d"
+  destinationPath: ""             # e.g. s3://my-bucket/backups (override via cloud example)
+  barmanObjectStore:
+    endpointURL: ""
+    serverName: ""
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      immediateCheckpoint: true
+      jobs: 2
+  # Provide exactly one credential block for your backend (override via cloud example).
+  s3Credentials: {}
+  azureCredentials: {}
+  googleCredentials: {}
+
+scheduledBackups:
+  suspend: false
+  immediate: true
+  schedule: "0 0 0 * * *"         # Daily at midnight UTC (6-field cron, seconds first)
+
+resources:
+  requests:
+    memory: "512Mi"
+    cpu: "1"
+  limits:
+    memory: "1Gi"
+    cpu: "2"
+
+poolers:
+  - name: rw
+    type: rw
+    instances: 1
+    pgbouncer:
+      poolMode: session
+      parameters:
+        max_client_conn: "1000"
+        default_pool_size: "10"
+    resources:
+      requests:
+        cpu: "0.1"
+        memory: 100Mi
+      limits:
+        cpu: "0.5"
+        memory: 500Mi
+
+monitoring:
+  enabled: true
+  podMonitor:
+    enabled: true

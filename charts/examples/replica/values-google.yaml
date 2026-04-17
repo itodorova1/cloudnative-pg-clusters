@@ -24,5 +24,7 @@ externalClusters:
     barmanObjectStore:
       destinationPath: "gs://source-bucket/backups/"
       serverName: "google-source"
-      googleCredentials:
-        gkeEnvironment: true
+      wal:
+        maxParallel: 8
+    googleCredentials:
+      gkeEnvironment: true

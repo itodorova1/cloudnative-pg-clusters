@@ -4,11 +4,18 @@ nameOverride: "google-backup-cluster"
 
 backup:
   enabled: true
+  retentionPolicy: "14d"
   destinationPath: "gs://my-bucket/scheduled-backups/"
   barmanObjectStore:
     serverName: "google-backup-01"
-    googleCredentials:
-      gkeEnvironment: true # Example using GKE Workload Identity
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      jobs: 2
+      immediateCheckpoint: true
+  googleCredentials:
+    gkeEnvironment: true # Example using GKE Workload Identity
 
 scheduledBackups:
   suspend: false

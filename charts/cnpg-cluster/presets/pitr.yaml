@@ -1,0 +1,91 @@
+# Preset: Point-in-Time Recovery from an existing backup in object storage.
+#
+# Layer this preset with a cloud-specific example from charts/examples/pitr/
+# to fill in destinationPath, endpoint, and credentials:
+#
+#   helm upgrade --install <release> charts/cnpg-cluster \
+#     -f charts/cnpg-cluster/presets/pitr.yaml \
+#     -f charts/examples/pitr/values-aws.yaml \
+#     --namespace <ns> --create-namespace
+#
+# Requires an existing backup of a source cluster in object storage, plus a
+# Secret in the target namespace with credentials for the same backend.
+
+instances: 1
+
+image:
+  repository: ghcr.io/cloudnative-pg/postgresql
+  pullPolicy: IfNotPresent
+  tag: "17.0"
+
+storage:
+  storageClass: ""
+  size: 2Gi
+walStorage:
+  enabled: true
+  storageClass: ""
+  size: 2Gi
+
+postgresql:
+  parameters:
+    max_wal_size: "1GB"
+    max_wal_senders: "16"
+    wal_keep_size: "128MB"
+    fsync: "on"
+    log_connections: "false"
+    log_disconnections: "false"
+    log_hostname: "false"
+    checkpoint_timeout: "15min"
+
+point_in_time_recovery: true
+
+bootstrap:
+  recovery:
+    source: example-cluster-backup
+    recoveryTarget:
+      targetTime: ""              # e.g. "2024-01-15 23:58:18.0000+02"; leave empty to restore to latest
+      # backupID: 20231123T115354
+
+externalClusters:
+  - name: example-cluster-backup
+    barmanObjectStore:
+      endpointURL: ""
+      destinationPath: ""         # same path used for the source cluster's backups
+      serverName: ""
+      wal:
+        maxParallel: 8
+      # Provide exactly one credential block matching the source backend
+      # (overridden via the cloud example).
+      s3Credentials: {}
+      azureCredentials: {}
+      googleCredentials: {}
+
+resources:
+  requests:
+    memory: "512Mi"
+    cpu: "1"
+  limits:
+    memory: "1Gi"
+    cpu: "2"
+
+poolers:
+  - name: rw
+    type: rw
+    instances: 1
+    pgbouncer:
+      poolMode: session
+      parameters:
+        max_client_conn: "1000"
+        default_pool_size: "10"
+    resources:
+      requests:
+        cpu: "0.1"
+        memory: 100Mi
+      limits:
+        cpu: "0.5"
+        memory: 500Mi
+
+monitoring:
+  enabled: true
+  podMonitor:
+    enabled: true

@@ -10,14 +10,20 @@ backup:
   barmanObjectStore:
     endpointURL: "https://s3.eu-central-1.amazonaws.com"
     serverName: "aws-backup-01"
-    s3Credentials:
-      accessKeyId:
-        name: aws-creds
-        key: ID
-      secretAccessKey:
-        name: aws-creds
-        key: KEY
-      region: eu-central-1
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+      jobs: 2
+      immediateCheckpoint: true
+  s3Credentials:
+    accessKeyId:
+      name: aws-creds
+      key: ACCESS_KEY_ID
+    secretAccessKey:
+      name: aws-creds
+      key: SECRET_ACCESS_KEY
+    region: eu-central-1
 
 scheduledBackups:
   suspend: false

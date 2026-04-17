@@ -1,0 +1,110 @@
+# Preset: Replica (standby) cluster streaming from a source cluster.
+#
+# Layer this preset with a cloud-specific example from charts/examples/replica/
+# to fill in destinationPath, endpoint, and credentials:
+#
+#   helm upgrade --install <release> charts/cnpg-cluster \
+#     -f charts/cnpg-cluster/presets/replica.yaml \
+#     -f charts/examples/replica/values-aws.yaml \
+#     --namespace <ns> --create-namespace
+#
+# Requires the source cluster's -replication and -ca Secrets to exist in the
+# target namespace (copy them from the source namespace if needed), plus
+# credentials for the source cluster's backup storage backend.
+
+instances: 1
+
+image:
+  repository: ghcr.io/cloudnative-pg/postgresql
+  pullPolicy: IfNotPresent
+  tag: "17.0"
+
+storage:
+  storageClass: ""
+  size: 2Gi
+walStorage:
+  enabled: true
+  storageClass: ""
+  size: 2Gi
+
+postgresql:
+  parameters:
+    max_wal_size: "1GB"
+    max_wal_senders: "16"
+    wal_keep_size: "128MB"
+    fsync: "on"
+    log_connections: "false"
+    log_disconnections: "false"
+    log_hostname: "false"
+
+bootstrap:
+  recovery:
+    source: example-cluster-backup
+
+replica:
+  enabled: true
+  source: example-cluster-backup
+
+externalClusters:
+  - name: example-cluster-backup
+    barmanObjectStore:
+      endpointURL: ""
+      destinationPath: ""
+      serverName: ""
+      wal:
+        maxParallel: 8
+      # Provide exactly one credential block matching the source backend
+      # (overridden via the cloud example).
+      s3Credentials: {}
+      azureCredentials: {}
+      googleCredentials: {}
+    # Update host to match the source cluster's -rw service and namespace.
+    connectionParameters:
+      host: cnpg-cluster-rw.cnpg-cluster.svc
+      user: streaming_replica
+      sslmode: verify-full
+      dbname: app
+    # These Secrets come from the source cluster. Copy them to this namespace
+    # if the replica lives in a different namespace than the source.
+    sslKey:
+      name: cnpg-cluster-replication
+      key: tls.key
+    sslCert:
+      name: cnpg-cluster-replication
+      key: tls.crt
+    sslRootCert:
+      name: cnpg-cluster-ca
+      key: ca.crt
+
+backup:
+  enabled: false
+
+resources:
+  requests:
+    memory: "512Mi"
+    cpu: "1"
+  limits:
+    memory: "1Gi"
+    cpu: "2"
+
+poolers:
+  - name: rw
+    type: rw
+    instances: 1
+    pgbouncer:
+      poolMode: session
+      parameters:
+        max_client_conn: "1000"
+        default_pool_size: "10"
+    resources:
+      requests:
+        cpu: "0.2"
+        memory: 200Mi
+      limits:
+        cpu: "0.5"
+        memory: 500Mi
+
+monitoring:
+  enabled: true
+  podMonitor:
+    enabled: true

@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+
+      - name: helm lint
+        run: helm lint charts/cnpg-cluster
+
+      - name: render presets
+        run: |
+          set -euo pipefail
+          for f in charts/cnpg-cluster/presets/*.yaml; do
+            echo "render: $f"
+            helm template t charts/cnpg-cluster -f "$f" > /dev/null
+          done
+
+      - name: render standalone cloud examples
+        run: |
+          set -euo pipefail
+          for f in charts/examples/cluster/values-*.yaml; do
+            echo "render: $f"
+            helm template t charts/cnpg-cluster -f "$f" > /dev/null
+          done
+
+      - name: render preset × cloud combinations
+        run: |
+          set -euo pipefail
+          for scenario in backup pitr replica; do
+            preset="charts/cnpg-cluster/presets/${scenario}.yaml"
+            for cloud in aws azure google; do
+              example="charts/examples/${scenario}/values-${cloud}.yaml"
+              echo "render: ${scenario} + ${cloud}"
+              helm template t charts/cnpg-cluster -f "$preset" -f "$example" > /dev/null
+            done
+          done

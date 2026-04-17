@@ -1,4 +1,5 @@
-# Azure Example for CNPG Cluster
+# Azure Example for Standalone/Cluster (optional backup enabled)
+# Use with: helm upgrade --install my-db charts/cnpg-cluster -f charts/examples/cluster/values-azure.yaml -n my-db --create-namespace
 
 nameOverride: "azure-cluster"
 

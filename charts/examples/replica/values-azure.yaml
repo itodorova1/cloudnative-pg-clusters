@@ -1,4 +1,6 @@
 # Azure Example for Live Replica
+# Use with: helm upgrade --install my-db charts/cnpg-cluster -f charts/examples/replica/values-azure.yaml -n my-db --create-namespace
+# Set replica.source and externalClusters.connectionParameters to match your primary cluster
 
 nameOverride: "azure-replica-cluster"
 
@@ -25,7 +27,9 @@ externalClusters:
     barmanObjectStore:
       destinationPath: "https://myaccount.blob.core.windows.net/source-backups"
       serverName: "azure-source"
-      azureCredentials:
-        connectionString:
-          name: azure-creds
-          key: AZURE_STORAGE_CONNECTION_STRING
+      wal:
+        maxParallel: 8
+    azureCredentials:
+      connectionString:
+        name: azure-creds
+        key: AZURE_STORAGE_CONNECTION_STRING
